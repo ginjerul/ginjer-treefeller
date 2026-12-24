@@ -25,6 +25,8 @@ public interface Grid {
     public fun leaf(p: Pos): Leaf
     /** soil or rock a trunk can stand on */
     public fun ground(p: Pos): Boolean
+    /** a log the map itself was made with: a tree of a map may have wood of two kinds */
+    public fun ofMap(p: Pos): Boolean = false
     /** something only a builder puts next to wood: planks, glass, a door ... */
     public fun built(p: Pos): Boolean
 }
@@ -50,17 +52,20 @@ public object Felling {
     private fun Pos.to(d: IntArray) = Pos(x + d[0], y + d[1], z + d[2])
     private fun flat(a: Pos, b: Pos) = maxOf(Math.abs(a.x - b.x), Math.abs(a.z - b.z))
 
+    private fun far(a: Pos, b: Pos) = (a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)
+
     /** the tree a log belongs to, worked out from the blocks alone. `from` must still stand */
     public fun find(g: Grid, from: Pos, lim: Limits): Found {
         val kind = g.wood(from) ?: return Found(null, No.NOT_A_TREE)
         // all wood of this kind that hangs together; neighbours whose branches touch are in here too
+        val map = g.ofMap(from)
         val all = LinkedHashSet<Pos>(); all.add(from)
         val q = ArrayDeque<Pos>(); q.add(from)
         while ( q.isNotEmpty() ) {
             val p = q.removeFirst()
             for ( d in ROUND ) {
                 val n = p.to(d)
-                if ( n in all || flat(n, from) > lim.reach || Math.abs(n.y - from.y) > lim.height || g.wood(n) != kind ) continue
+                if ( n in all || flat(n, from) > lim.reach || Math.abs(n.y - from.y) > lim.height || g.wood(n).let { it == null || it != kind && !(map && g.ofMap(n)) } ) continue
                 if ( all.size >= lim.maxWood * 6 ) return Found(null, No.TOO_BIG)
                 all.add(n); q.add(n)
             }
@@ -86,11 +91,12 @@ public object Felling {
     private fun mine(g: Grid, all: Set<Pos>, from: Pos): Set<Pos> {
         val feet = all.filter { g.ground(Pos(it.x, it.y - 1, it.z)) }
         if ( feet.size < 2 ) return all
-        // feet that meet close to the ground are roots of one trunk
-        val trunk = HashMap<Pos, Int>(); var trunks = 0
-        for ( f in feet ) {
+        // feet that meet close to the ground are roots of one trunk. The foot with the most wood standing over it is the middle of a tree: start there. A root that two trunks reach belongs to the nearer one
+        val trunk = HashMap<Pos, Int>(); var trunks = 0; val middle = HashMap<Pos, Pos>()
+        fun over(f: Pos): Int { var c = 0; for ( x in -1..1 ) for ( z in -1..1 ) for ( y in 3..7 ) if ( Pos(f.x + x, f.y + y, f.z + z) in all ) c++; return c }
+        for ( f in feet.sortedByDescending { over(it) } ) {
             if ( f in trunk ) continue
-            val id = trunks++; val seen = hashSetOf(f); val q = ArrayDeque<Pos>(); q.add(f); trunk[f] = id
+            val id = trunks++; val seen = hashSetOf(f); val q = ArrayDeque<Pos>(); q.add(f); trunk[f] = id; middle[f] = f
             while ( q.isNotEmpty() ) {
                 val p = q.removeFirst()
                 for ( d in ROUND ) {
@@ -99,7 +105,7 @@ public object Felling {
                     seen.add(n); q.add(n)
                 }
             }
-            for ( o in feet ) if ( o in seen && o !in trunk ) trunk[o] = id
+            for ( o in feet ) if ( o in seen && (o !in trunk || far(o, f) < far(o, middle.getValue(o))) ) { trunk[o] = id; middle[o] = f }
         }
         if ( trunks == 1 ) return all
         val owner = HashMap<Pos, Int>(trunk); val q = ArrayDeque<Pos>(); q.addAll(trunk.keys)

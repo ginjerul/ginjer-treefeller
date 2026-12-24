@@ -35,6 +35,7 @@ internal class WorldGrid(private val w: World, private val placed: PlacedLogs, p
     private fun mark(p: Pos, b: Block) = placed.c(b, marks[(p.x shr 4).toLong() shl 32 or ((p.z shr 4).toLong() and 0xFFFFFFFFL)] ?: emptySet())
 
     override fun wood(p: Pos): String? { val b = at(p) ?: return null; val k = kindOf(b.type) ?: return null; return if ( mark(p, b) ) null else k }
+    override fun ofMap(p: Pos): Boolean = at(p) != null && sources.any { it.grewHere(w, p.x, p.y, p.z) }
     override fun holds(p: Pos): Boolean = at(p)?.type?.let { Tag.LOGS.isTagged(it) } ?: false
     override fun leaf(p: Pos): Leaf {
         val b = at(p) ?: return Leaf.NONE; val t = b.type

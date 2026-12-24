@@ -13,7 +13,7 @@ public class KnownTree(@JvmField public val species: String, @JvmField public va
 public interface TreeSource {
     /** the tree this log was planted with, or null. Only positions that still hold its own wood or leaves may be listed */
     public fun treeAt(world: World, x: Int, y: Int, z: Int): KnownTree?
-    /** true when the map itself put the leaves here, although the game counts them as placed */
+    /** true when the map itself put the block that stands here (leaves the game counts as placed, or a log), and nobody changed it since */
     public fun grewHere(world: World, x: Int, y: Int, z: Int): Boolean = false
 }
 

@@ -14,6 +14,7 @@ private class Toy(val blocks: HashMap<Pos, String> = HashMap(), val placed: Hash
     private fun name(p: Pos) = blocks[p]?.substringBefore('[')?.removePrefix("minecraft:")
     private fun log(n: String?) = n != null && (n.endsWith("_wood") || n.endsWith("_log"))
     override fun wood(p: Pos) = name(p).let { if ( !log(it) || p in placed ) null else it!!.removePrefix("stripped_").removeSuffix("_log").removeSuffix("_wood") }
+    override fun ofMap(p: Pos) = mapLeaves && holds(p) && p !in placed
     override fun holds(p: Pos) = log(name(p))
     override fun leaf(p: Pos): Leaf { val b = blocks[p] ?: return Leaf.NONE; return if ( "_leaves" !in b ) Leaf.NONE else if ( "persistent=true" in b && !mapLeaves ) Leaf.PLACED else Leaf.NATURAL }
     override fun ground(p: Pos) = name(p).let { it == "dirt" || it == "stone" }
@@ -46,18 +47,18 @@ private class Shape(val species: String, val blocks: List<Pair<Pos, String>>) {
 private val LIM = Limits()
 
 class FellingTest {
-    /** every shape of every custom tree: the 23 species of the AOD map and those of the resource island and galleon sea (tools/flora.py, tools/voxels.py of ginjer-worldgen) */
+    /** every shape of every custom tree: 23 of the AOD map, 23 of the Imperial Age map, 8 of the resource island and galleon sea (tools/flora.py, imperial_trees.py and voxels.py of ginjer-worldgen) */
     private val shapes: List<Shape> = DataInputStream(GZIPInputStream(FellingTest::class.java.getResourceAsStream("/trees.bin.gz")!!).buffered()).use { i ->
         val pal = Array(i.readUnsignedShort()) { i.readUTF() }; val out = ArrayList<Shape>()
         repeat(i.readUnsignedShort()) { val n = i.readUTF(); repeat(i.readUnsignedShort()) { out.add(Shape(n, List(i.readInt()) { val p = i.readInt(); Pos((p and 255) - 64, (p ushr 16) - 64, ((p shr 8) and 255) - 64) to pal[i.readUnsignedShort()] })) } }
         out
     }
-    private fun map(s: Shape) = s.species.startsWith("island_")
+    private fun map(s: Shape) = s.species.startsWith("island_") || s.species.startsWith("imperial_")
 
     @Test fun positionsPack() { for ( v in listOf(intArrayOf(0, 0, 0), intArrayOf(-1, -64, -1), intArrayOf(14399, 319, -30000000), intArrayOf(-29999999, 2000, 12591)) ) { val p = Pos(v[0], v[1], v[2]); assertEquals(v.toList(), listOf(p.x, p.y, p.z)) } }
 
     @Test fun everyKnownTreeComesDownWhole() {
-        assertTrue(shapes.map { it.species }.toSet().size >= 31)
+        assertTrue(shapes.map { it.species }.toSet().size >= 54)
         for ( s in shapes ) {
             val t = Toy(mapLeaves = map(s)); t.plant(s, 0, 0); t.floor()
             val c = assertNotNull(Felling.known(t, s.cut, s.wood.map { it.first }, s.leaves.map { it.first }, LIM).cut, s.species)
@@ -73,7 +74,7 @@ class FellingTest {
             val t = Toy(mapLeaves = map(s)); val wood = t.plant(s, 0, 0); t.floor()
             val c = Felling.find(t, s.cut, LIM).cut
             if ( s.leaves.isEmpty() || !map(s) && s.leaves.count { "persistent=false" in it.second } < 20 && c == null ) { assertNull(c, s.species); continue }
-            if ( s.kinds.size > 1 ) continue
+            if ( s.kinds.size > 1 && !map(s) ) continue
             assertNotNull(c, s.species)
             assertEquals(wood - s.cut, c.wood.toSet(), "${s.species}: wood left standing")
             assertTrue(c.wood.all { it in wood })
@@ -83,9 +84,9 @@ class FellingTest {
     }
 
     @Test fun aNeighbourWithTouchingBranchesStays() {
-        for ( name in listOf("oak", "beech", "cedar", "great_oak", "birch", "spruce", "umbrella_pine", "thorn") ) for ( gap in listOf(7, 9, 11) ) {
+        for ( name in listOf("oak", "beech", "cedar", "great_oak", "birch", "spruce", "umbrella_pine", "thorn", "imperial_old_oak", "imperial_cedar", "imperial_fir", "island_oak") ) for ( gap in listOf(7, 9, 11) ) {
             val (a, b) = shapes.filter { it.species == name }.take(2)
-            val t = Toy(); val mine = t.plant(a, 0, 0); val other = t.plant(b, gap, 0); t.floor()
+            val t = Toy(mapLeaves = map(a)); val mine = t.plant(a, 0, 0); val other = t.plant(b, gap, 0); t.floor()
             t.fell(a.cut)
             val gone = other.count { it !in t.blocks }
             assertTrue(gone <= other.size / 5, "$name at $gap: $gone of ${other.size} blocks of the neighbour fell")

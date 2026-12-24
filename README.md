@@ -17,7 +17,7 @@ Sneak to cut a single block. A cut near the ground takes the whole tree, a cut h
 ## What counts as a tree
 
 1. **A plugin knows it.** GinjerWorldgen (with `WorldTrees`) can tell which blocks a tree of its map was planted with. Exactly those fall, also when the tree has two kinds of wood, no leaves, or crowns that grow into each other.
-2. **Otherwise it is worked out from the blocks:** wood of one kind that hangs together, standing on the ground, with at least `min-leaves` leaves that grew. When trees touch, each trunk keeps the wood nearest to it. This covers the game's own trees and the trees of the resource island and galleon sea.
+2. **Otherwise it is worked out from the blocks:** wood of one kind that hangs together, standing on the ground, with at least `min-leaves` leaves that grew. When trees touch, each trunk keeps the wood nearest to it. This covers the game's own trees and the trees of the resource island, the galleon sea and the Imperial Age map.
 
 It does **not** fell:
 - logs a player placed (remembered in the chunk), or a tree when one of those is broken
@@ -46,7 +46,7 @@ server.servicesManager.register(TreeSource::class.java, MyTrees(), this, Service
 ## Limits
 
 - Logs placed **before** the plugin was installed are not remembered. The rules above still keep houses safe, but a pillar of logs inside a natural tree of the same wood falls with it.
-- Bare trees, trees with two kinds of wood and palms whose fronds the game counts as placed only fall whole when a `TreeSource` knows them. On the resource island and in the galleon sea the bare dead trees are cut block by block.
+- Trees without leaves, and on worlds that are no GinjerWorldgen map also trees with two kinds of wood or with leaves the game counts as placed, only fall whole when a `TreeSource` knows them. So the bare dead trees of the resource island, the galleon sea and the Imperial Age map are cut block by block.
 - Mangrove roots, vines, bee nests and giant mushrooms are not taken along.
 - If the server stops while a tree is falling, the rest stays up; one more cut brings it down.
 
@@ -56,5 +56,5 @@ server.servicesManager.register(TreeSource::class.java, MyTrees(), this, Service
 ./gradlew test shadowJar
 ```
 
-`src/test/resources/trees.bin.gz` holds every shape of every custom tree (23 species of the Age of Discovery map, 8 of the islands). `tools/flora.py` of ginjer-worldgen writes that format (`flora.save`).
+`src/test/resources/trees.bin.gz` holds every shape of every custom tree (23 species of the Age of Discovery map, 23 of the Imperial Age map, 8 of the islands). `tools/export_trees.py` of ginjer-worldgen writes it.
 `src/stubs` has only the signatures of GinjerWorldgen's `WorldTrees`, to compile against; they are not packed.
