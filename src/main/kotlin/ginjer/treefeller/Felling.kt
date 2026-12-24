@@ -43,7 +43,8 @@ public class Limits(
 
 public enum class No { NOT_A_TREE, TOO_BIG, BUILDING }
 
-public class Cut(@JvmField public val wood: List<Pos>, @JvmField public val leaves: Set<Pos>)
+/** `whole`: it was cut near the ground, nothing of the tree stays */
+public class Cut(@JvmField public val wood: List<Pos>, @JvmField public val leaves: Set<Pos>, @JvmField public val whole: Boolean = false)
 public class Found(@JvmField public val cut: Cut?, @JvmField public val no: No?)
 
 public object Felling {
@@ -130,7 +131,7 @@ public object Felling {
     private inline fun part(own: Set<Pos>, leaves: Set<Pos>, from: Pos, lim: Limits, leavesOf: (Set<Pos>) -> Set<Pos>): Cut {
         val low = own.minOf { it.y }
         val order = compareBy<Pos>({ it.y }, { (it.x - from.x) * (it.x - from.x) + (it.z - from.z) * (it.z - from.z) })
-        if ( from.y - low <= lim.trunkHeight ) return Cut(own.filter { it != from }.sortedWith(order), leaves)
+        if ( from.y - low <= lim.trunkHeight ) return Cut(own.filter { it != from }.sortedWith(order), leaves, true)
         // a cut high up: what is still joined to it above the cut
         val top = LinkedHashSet<Pos>(); top.add(from); val q = ArrayDeque<Pos>(); q.add(from)
         while ( q.isNotEmpty() ) { val p = q.removeFirst(); for ( d in ROUND ) { val n = p.to(d); if ( n.y >= from.y && n in own && top.add(n) ) q.add(n) } }

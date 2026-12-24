@@ -30,3 +30,5 @@ collect-drops: true
 save-axe: true
 # say in the action bar why a tree did not fall
 messages: true
+# plant a sapling where the tree stood. The trees of a map grow back exactly as they were
+replant: true

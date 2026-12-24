@@ -31,7 +31,7 @@ import org.bukkit.plugin.java.JavaPlugin
 
 public class TreefellerPlugin : JavaPlugin(), Listener {
     /** a tree on its way down */
-    private inner class Job(val player: Player, val foot: Block, val cut: Cut) {
+    private inner class Job(val player: Player, val foot: Block, val cut: Cut, val kind: String, val custom: Boolean, val was: List<Pair<Pos, String>>) {
         val drops = ArrayList<ItemStack>()
         var next = 0; var refused = 0; var wait = 0; var leaves: List<Pos>? = null; var leaf = 0
         fun drop(i: ItemStack) { var left = i; for ( d in drops ) if ( d.isSimilar(left) && d.amount < d.maxStackSize ) { val n = minOf(left.amount, d.maxStackSize - d.amount); d.amount += n; left = left.asQuantity(left.amount - n); if ( left.amount <= 0 ) return }; drops.add(left.clone()) }
@@ -40,17 +40,18 @@ public class TreefellerPlugin : JavaPlugin(), Listener {
 
     private lateinit var placed: PlacedLogs
     private lateinit var offKey: NamespacedKey
+    private lateinit var replanting: Replanting
     private val jobs = ArrayList<Job>()
     private var breaking: Job? = null            // the tree whose block is being broken right now
     private val told = HashMap<UUID, Long>()
     private var worldgen: TreeSource? = null
 
     private var lim = Limits(); private var disabled = setOf<String>(); private var sneak = true; private var creative = false; private var woodTick = 6; private var leafTick = 30; private var total = 150
-    private var doLeaves = true; private var collect = true; private var saveAxe = true; private var messages = true
+    private var doLeaves = true; private var collect = true; private var saveAxe = true; private var messages = true; private var replant = true
 
     override fun onEnable() {
-        placed = PlacedLogs(NamespacedKey(this, "placed_logs")); offKey = NamespacedKey(this, "off")
-        saveDefaultConfig(); read()
+        placed = PlacedLogs(NamespacedKey(this, "placed_logs")); offKey = NamespacedKey(this, "off"); replanting = Replanting(this, placed)
+        saveDefaultConfig(); addNewSettings(); read()
         val wg = server.pluginManager.getPlugin("GinjerWorldgen")
         if ( wg != null ) {
             // an older GinjerWorldgen has no WorldTrees; then its trees are worked out from their blocks
@@ -59,17 +60,24 @@ public class TreefellerPlugin : JavaPlugin(), Listener {
             logger.info(if ( api ) "using the trees of GinjerWorldgen" else "this GinjerWorldgen has no tree list yet, trees are worked out from their blocks")
         }
         server.pluginManager.registerEvents(this, this)
+        server.pluginManager.registerEvents(replanting, this)
         server.scheduler.runTaskTimer(this, Runnable { tick() }, 1L, 1L)
     }
 
     override fun onDisable() { for ( j in jobs ) j.spill(); jobs.clear() }
+
+    /** settings that came with an update go to the end of the config that is there already */
+    private fun addNewSettings() {
+        val f = java.io.File(dataFolder, "config.yml"); val now = f.readText()
+        if ( !Regex("(?m)^replant:").containsMatchIn(now) ) f.writeText(now.trimEnd() + "\n" + REPLANT)
+    }
 
     private fun read() {
         reloadConfig(); val c = config; c.options().copyDefaults(true)
         lim = Limits(maxWood = c.getInt("max-wood").coerceIn(1, 2000), minLeaves = c.getInt("min-leaves").coerceAtLeast(1), trunkHeight = c.getInt("whole-tree-below").coerceAtLeast(0))
         disabled = c.getStringList("disabled-worlds").toSet(); sneak = c.getBoolean("sneak-cuts-one-block"); creative = c.getBoolean("creative")
         woodTick = c.getInt("wood-per-tick").coerceIn(1, 100); leafTick = c.getInt("leaves-per-tick").coerceIn(1, 500); total = c.getInt("total-per-tick").coerceIn(1, 2000)
-        doLeaves = c.getBoolean("leaves"); collect = c.getBoolean("collect-drops"); saveAxe = c.getBoolean("save-axe"); messages = c.getBoolean("messages")
+        doLeaves = c.getBoolean("leaves"); collect = c.getBoolean("collect-drops"); saveAxe = c.getBoolean("save-axe"); messages = c.getBoolean("messages"); replant = c.getBoolean("replant")
     }
 
     private fun sources(): List<TreeSource> = server.servicesManager.getRegistrations(TreeSource::class.java).map { it.provider } + listOfNotNull(worldgen)
@@ -101,7 +109,8 @@ public class TreefellerPlugin : JavaPlugin(), Listener {
         val cut = f.cut
         if ( cut == null ) { when ( f.no ) { No.TOO_BIG -> tell(p, "This tree is too big to fall at once"); No.BUILDING -> tell(p, "Something is built onto this tree, so it stays up"); else -> {} }; return }
         if ( cut.wood.isEmpty() && cut.leaves.isEmpty() ) return
-        jobs.add(Job(p, b, cut).also { it.wait = 1 })
+        val was = if ( !replant || !cut.whole ) emptyList() else (listOf(from) + cut.wood + cut.leaves).map { it to b.world.getBlockAt(it.x, it.y, it.z).blockData.asString }
+        jobs.add(Job(p, b, cut, WorldGrid.kindOf(b.type) ?: "oak", known != null || g.ofMap(from), was).also { it.wait = 1 })
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -144,7 +153,8 @@ public class TreefellerPlugin : JavaPlugin(), Listener {
                 if ( !ok ) { if ( ++j.refused >= 3 ) return -1 } else if ( hole && b.type.isAir ) b.type = if ( b.getRelative(0, 1, 0).type.isAir && SIDES.any { (x, z) -> b.getRelative(x, 0, z).type == Material.GRASS_BLOCK } ) Material.GRASS_BLOCK else Material.DIRT
             }
             if ( j.next < j.cut.wood.size ) return n
-            if ( !doLeaves || j.refused > 0 ) return -1
+            if ( j.refused > 0 ) return -1
+            if ( !doLeaves ) { replant(j); return -1 }
             j.leaves = Felling.loose(WorldGrid(w, placed, emptyList()), j.cut.leaves).sortedBy { it.y }; j.wait = 2
             return n
         }
@@ -159,8 +169,11 @@ public class TreefellerPlugin : JavaPlugin(), Listener {
             b.type = if ( wet ) Material.WATER else Material.AIR; n++
             if ( collect ) got.forEach(j::drop) else got.forEach { w.dropItemNaturally(b.location, it) }
         }
-        return if ( j.leaf >= all.size ) -1 else n
+        if ( j.leaf < all.size ) return n
+        replant(j); return -1
     }
+
+    private fun replant(j: Job) { if ( j.was.isNotEmpty() && j.player.isOnline ) replanting.plant(j.player, j.foot, j.kind, j.was, j.custom) }
 
     private fun buried(b: Block) = SIDES.count { (x, z) -> b.getRelative(x, 0, z).type.isSolid } >= 3
 
@@ -203,5 +216,8 @@ public class TreefellerPlugin : JavaPlugin(), Listener {
     override fun onTabComplete(s: CommandSender, c: Command, label: String, a: Array<out String>): List<String> =
         if ( a.size != 1 ) emptyList() else (listOf("on", "off") + if ( s.hasPermission("treefeller.admin") ) listOf("reload") else emptyList()).filter { it.startsWith(a[0], true) }
 
-    private companion object { val SIDES = arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1) }
+    private companion object {
+        const val REPLANT = "# plant a sapling where the tree stood. The trees of a map grow back exactly as they were\nreplant: true\n"
+        val SIDES = arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+    }
 }

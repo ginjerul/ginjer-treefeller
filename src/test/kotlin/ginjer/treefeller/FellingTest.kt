@@ -57,6 +57,25 @@ class FellingTest {
 
     @Test fun positionsPack() { for ( v in listOf(intArrayOf(0, 0, 0), intArrayOf(-1, -64, -1), intArrayOf(14399, 319, -30000000), intArrayOf(-29999999, 2000, 12591)) ) { val p = Pos(v[0], v[1], v[2]); assertEquals(v.toList(), listOf(p.x, p.y, p.z)) } }
 
+    @Test fun everyTreeIsRememberedBlockByBlock() {
+        var most = 0
+        for ( s in shapes ) {
+            val at = Pos(-7205, 71, 12030); val foot = Pos(-7204, 72, 12031)
+            val was = s.blocks.map { (p, b) -> Pos(p.x + at.x, p.y + at.y, p.z + at.z) to b }
+            val bytes = Memory.write(foot, was); most = maxOf(most, bytes.size)
+            assertEquals(was, Memory.read(foot, bytes), s.species)
+        }
+        assertTrue(most < 4096, "a remembered tree takes $most bytes")
+        assertNull(Memory.read(Pos(0, 0, 0), byteArrayOf(1, 2, 3)))
+    }
+
+    @Test fun onlyAWholeTreeIsReplanted() {
+        val s = shapes.first { it.species == "oak" }; val t = Toy(); t.plant(s, 0, 0); t.floor()
+        assertTrue(Felling.known(t, s.cut, s.wood.map { it.first }, s.leaves.map { it.first }, LIM).cut!!.whole)
+        val high = s.wood.map { it.first }.maxBy { it.y }
+        assertTrue(!Felling.known(t, high, s.wood.map { it.first }, s.leaves.map { it.first }, LIM).cut!!.whole)
+    }
+
     @Test fun everyKnownTreeComesDownWhole() {
         assertTrue(shapes.map { it.species }.toSet().size >= 54)
         for ( s in shapes ) {

@@ -14,6 +14,16 @@ Put `GinjerTreefeller.jar` (from the `dev-latest` release) into `plugins/` and r
 
 Sneak to cut a single block. A cut near the ground takes the whole tree, a cut higher up (more than `whole-tree-below` blocks above the lowest wood) only what is above it.
 
+## Replanting
+
+Where a whole tree came down, a sapling is planted (`replant: false` in the config turns that off). It grows the normal way, bone meal works too.
+
+- **Trees of the game** get their own sapling, four of them for a trunk of 2 x 2.
+- **Trees of a map** (GinjerWorldgen, or a `TreeSource`) are remembered in the chunk, up to 4 KB each. When the sapling grows, the very same tree comes back, not a vanilla one.
+  If something was built in its way, it stays a sapling.
+
+The player plants it, so an area where they may not build gets none. Mangroves and trees that stood in water get none either. A cut high up, or a tree that stopped falling halfway, plants nothing.
+
 ## What counts as a tree
 
 1. **A plugin knows it.** GinjerWorldgen (with `WorldTrees`) can tell which blocks a tree of its map was planted with. Exactly those fall, also when the tree has two kinds of wood, no leaves, or crowns that grow into each other.
