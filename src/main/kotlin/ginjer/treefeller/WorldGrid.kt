@@ -54,9 +54,13 @@ internal class WorldGrid(private val w: World, private val placed: PlacedLogs, p
             Material.CALCITE, Material.DRIPSTONE_BLOCK, Material.MAGMA_BLOCK, Material.OBSIDIAN, Material.BEDROCK, Material.SOUL_SAND, Material.SOUL_SOIL, Material.CRIMSON_NYLIUM, Material.WARPED_NYLIUM, Material.BLACKSTONE, Material.BASALT, Material.END_STONE,
             Material.CACTUS, Material.BAMBOO, Material.PUMPKIN, Material.MELON, Material.BEE_NEST, Material.COCOA, Material.BROWN_MUSHROOM_BLOCK, Material.RED_MUSHROOM_BLOCK, Material.MUSHROOM_STEM, Material.MANGROVE_ROOTS, Material.MUDDY_MANGROVE_ROOTS,
             Material.SHROOMLIGHT, Material.CREAKING_HEART, Material.RESIN_BLOCK, Material.MOSS_BLOCK, Material.PALE_MOSS_BLOCK, Material.DIRT_PATH, Material.FARMLAND, Material.POINTED_DRIPSTONE, Material.SMOOTH_SANDSTONE)
-        private val TAGS = listOf(Tag.LOGS, Tag.LEAVES, Tag.DIRT, Tag.SAND, Tag.BASE_STONE_OVERWORLD, Tag.BASE_STONE_NETHER, Tag.TERRACOTTA, Tag.WART_BLOCKS, Tag.ICE, Tag.SNOW, Tag.CORAL_BLOCKS)
+        private val TAGS = listOf(Tag.LOGS, Tag.LEAVES, Tag.SAND, Tag.BASE_STONE_OVERWORLD, Tag.BASE_STONE_NETHER, Tag.TERRACOTTA, Tag.WART_BLOCKS, Tag.ICE, Tag.SNOW, Tag.CORAL_BLOCKS)
+        // since 26.1 the game's dirt tag is plain dirt only: grass, podzol, mud and moss are named here
+        private val SOIL = setOf(Material.GRASS_BLOCK, Material.PODZOL, Material.MYCELIUM, Material.MUD, Material.MUDDY_MANGROVE_ROOTS, Material.MOSS_BLOCK, Material.PALE_MOSS_BLOCK)
+        /** ground a sapling grows on */
+        fun isSoil(t: Material): Boolean = t in SOIL || Tag.DIRT.isTagged(t)
         private val known = HashMap<Material, Boolean>()
-        fun isNature(t: Material): Boolean = known.getOrPut(t) { t in NATURE || TAGS.any { it.isTagged(t) } || t.name.endsWith("_ORE") }
+        fun isNature(t: Material): Boolean = known.getOrPut(t) { t in NATURE || isSoil(t) || TAGS.any { it.isTagged(t) } || t.name.endsWith("_ORE") }
 
         /** the kind of a log or wood block, stripped or not: "oak", "pale_oak" ... */
         fun kindOf(t: Material): String? = if ( !Tag.LOGS.isTagged(t) ) null else t.key.key.removePrefix("stripped_").removeSuffix("_log").removeSuffix("_wood").removeSuffix("_stem").removeSuffix("_hyphae")

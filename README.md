@@ -1,11 +1,11 @@
 # GinjerTreefeller
 
 Break the trunk of a tree with an axe and the whole tree comes down: wood, branches, roots and the leaves nothing holds any more.
-It is a separate Paper plugin (1.21.11, Java 21). It works on its own, and it knows the custom trees of GinjerWorldgen's maps block by block.
+It is a separate Paper plugin (26.2, Java 25; the branch `main` is for 1.21.11). It works on its own, and it knows the custom trees of GinjerWorldgen's maps block by block.
 
 ## Install
 
-Put `GinjerTreefeller.jar` (from the `dev-latest` release) into `plugins/` and restart. Settings are in `plugins/GinjerTreefeller/config.yml`.
+Put `GinjerTreefeller.jar` (from the `dev-latest-26.2` release) into `plugins/` and restart. Settings are in `plugins/GinjerTreefeller/config.yml`.
 
 | Command | Who | What |
 |---|---|---|

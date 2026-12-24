@@ -32,7 +32,7 @@ internal class Replanting(private val plugin: JavaPlugin, private val placed: Pl
     /** plant what grows back. `was` = every block of the tree before it fell; `custom` = a tree of the map */
     fun plant(p: Player, cut: Block, kind: String, was: List<Pair<Pos, String>>, custom: Boolean) {
         val w = cut.world
-        val soil = { b: Block -> Tag.DIRT.isTagged(b.type) || custom && b.type.isSolid && WorldGrid.isNature(b.type) && !Tag.LOGS.isTagged(b.type) && !Tag.LEAVES.isTagged(b.type) }
+        val soil = { b: Block -> WorldGrid.isSoil(b.type) || custom && b.type.isSolid && WorldGrid.isNature(b.type) && !Tag.LOGS.isTagged(b.type) && !Tag.LEAVES.isTagged(b.type) }
         val logs = was.filter { isLog(it.second) }.map { it.first }
         val low = logs.filter { it.y in cut.y..cut.y + 1 && Math.abs(it.x - cut.x) <= 3 && Math.abs(it.z - cut.z) <= 3 }
         if ( low.isEmpty() ) return
@@ -43,7 +43,7 @@ internal class Replanting(private val plugin: JavaPlugin, private val placed: Pl
         if ( custom ) {
             val type = saplingOf(kind)?.takeIf { kind != "dark_oak" && kind != "pale_oak" } ?: Material.OAK_SAPLING          // one that grows alone
             val under = foot.getRelative(0, -1, 0); val old = under.blockData
-            if ( !Tag.DIRT.isTagged(under.type) ) under.setBlockData(Material.ROOTED_DIRT.createBlockData(), false)
+            if ( !WorldGrid.isSoil(under.type) ) under.setBlockData(Material.ROOTED_DIRT.createBlockData(), false)
             if ( !put(p, foot, type) ) { under.setBlockData(old, false); return }
             val pdc = foot.chunk.persistentDataContainer
             val mine = pdc.keys.filter { it.namespace == key(foot).namespace && it.key.startsWith("tree_") }
@@ -124,6 +124,7 @@ internal class Replanting(private val plugin: JavaPlugin, private val placed: Pl
         if ( Tag.REPLACEABLE.isTagged(t) ) return !b.isLiquid
         val log = Tag.LOGS.isTagged(d.material)
         if ( log && Tag.LEAVES.isTagged(t) ) return true
+        if ( log && b.y in footY..footY + 1 && WorldGrid.isSoil(t) ) return true              // a root whose hole was closed with earth (a tree cut higher up)
         if ( b.y >= footY || Tag.LOGS.isTagged(t) || Tag.LEAVES.isTagged(t) ) return false
         return if ( log ) t.isSolid && WorldGrid.isNature(t) else t == Material.ROOTED_DIRT                                // the soil we put down for the sapling
     }

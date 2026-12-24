@@ -4,15 +4,15 @@ plugins {
     `java-library`
     id("org.jetbrains.kotlin.jvm") version "2.3.0"
     id("xyz.jpenilla.resource-factory-bukkit-convention") version "1.3.0"
-    id("com.gradleup.shadow") version "9.2.1"
+    id("com.gradleup.shadow") version "9.3.0"
 }
 
 version = "0.1.0"
 description = "Cut the trunk and the whole tree comes down, custom trees too"
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
 repositories {
@@ -24,15 +24,15 @@ repositories {
 val stubs: SourceSet by sourceSets.creating
 
 dependencies {
-    "stubsCompileOnly"("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
+    "stubsCompileOnly"("io.papermc.paper:paper-api:26.2.build.135-stable")
+    compileOnly("io.papermc.paper:paper-api:26.2.build.135-stable")
     compileOnly(stubs.output)
     implementation("org.jetbrains.kotlin:kotlin-stdlib")
     testImplementation(kotlin("test"))
 }
 
 tasks {
-    withType<JavaCompile> { options.release = 21 }
+    withType<JavaCompile> { options.release = 25 }
     test { useJUnitPlatform() }
     withType<ShadowJar> {
         archiveFileName.set("GinjerTreefeller.jar")
@@ -48,7 +48,7 @@ bukkitPluginYaml {
     name = "GinjerTreefeller"
     main = "ginjer.treefeller.TreefellerPlugin"
     authors.add("ginjer")
-    apiVersion = "1.21.11"
+    apiVersion = "26.2"
     softDepend = listOf("GinjerWorldgen", "nodes", "WorldGuard")
     commands {
         register("treefeller") {

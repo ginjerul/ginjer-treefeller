@@ -1,9 +1,9 @@
 name: Build
 
-# tests, then the jar as ONE rolling pre-release called "dev-latest"
+# tests, then the jar as ONE rolling pre-release called "dev-latest-26.2"
 on:
   push:
-    branches: [ main ]
+    branches: [ mc-26.2 ]
     paths-ignore: [ "**.md" ]
   workflow_dispatch:
 
@@ -23,13 +23,13 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew test shadowJar --no-daemon
-      - name: Replace the dev-latest release
+      - name: Replace the dev-latest-26.2 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete dev-latest --yes --cleanup-tag || true
-          gh release create dev-latest build/libs/GinjerTreefeller.jar --prerelease --target "$GITHUB_SHA" --title "GinjerTreefeller (latest)" \
+          gh release delete dev-latest-26.2 --yes --cleanup-tag || true
+          gh release create dev-latest-26.2 build/libs/GinjerTreefeller.jar --prerelease --target "$GITHUB_SHA" --title "GinjerTreefeller for 26.2 (latest)" \
             --notes "Put GinjerTreefeller.jar into plugins/ and restart. Built from ${GITHUB_SHA::7}: $(git log -1 --format=%s)"
