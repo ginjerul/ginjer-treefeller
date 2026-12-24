@@ -91,25 +91,38 @@ public object Felling {
     private fun mine(g: Grid, all: Set<Pos>, from: Pos): Set<Pos> {
         val feet = all.filter { g.ground(Pos(it.x, it.y - 1, it.z)) }
         if ( feet.size < 2 ) return all
-        // feet that meet close to the ground are roots of one trunk. The foot with the most wood standing over it is the middle of a tree: start there. A root that two trunks reach belongs to the nearer one
+        // feet that meet close to the ground are roots of one trunk. The foot with the most wood standing over it is the middle of a tree: start there. A root that two trunks reach belongs to the nearer one,
+        // and roots of another kind of wood only count close by (the cork oaks), else it is another tree
         val trunk = HashMap<Pos, Int>(); var trunks = 0; val middle = HashMap<Pos, Pos>()
         fun over(f: Pos): Int { var c = 0; for ( x in -1..1 ) for ( z in -1..1 ) for ( y in 3..7 ) if ( Pos(f.x + x, f.y + y, f.z + z) in all ) c++; return c }
+        /** where the trunk over a foot stands: the foot itself may be the tip of a root */
+        fun stem(f: Pos): Pos { var c = 0; var sx = 0; var sz = 0; for ( x in -2..2 ) for ( z in -2..2 ) for ( y in 2..4 ) if ( Pos(f.x + x, f.y + y, f.z + z) in all ) { c++; sx += x; sz += z }; return if ( c == 0 ) f else Pos(f.x + Math.round(sx / c.toFloat()), f.y, f.z + Math.round(sz / c.toFloat())) }
         for ( f in feet.sortedByDescending { over(it) } ) {
             if ( f in trunk ) continue
-            val id = trunks++; val seen = hashSetOf(f); val q = ArrayDeque<Pos>(); q.add(f); trunk[f] = id; middle[f] = f
+            val m = stem(f)
+            val id = trunks++; val seen = hashSetOf(f); val q = ArrayDeque<Pos>(); q.add(f); trunk[f] = id; middle[f] = m
             while ( q.isNotEmpty() ) {
                 val p = q.removeFirst()
                 for ( d in ROUND ) {
                     val n = p.to(d)
-                    if ( n !in all || n in seen || flat(n, f) > 6 || n.y - f.y !in -3..2 ) continue
+                    if ( n !in all || n in seen || flat(n, m) > (if ( g.wood(n) == g.wood(f) ) 6 else 4) || n.y - f.y !in -3..2 ) continue
                     seen.add(n); q.add(n)
                 }
             }
-            for ( o in feet ) if ( o in seen && (o !in trunk || far(o, f) < far(o, middle.getValue(o))) ) { trunk[o] = id; middle[o] = f }
+            for ( o in feet ) if ( o in seen && (o !in trunk || far(o, m) < far(o, middle.getValue(o))) ) { trunk[o] = id; middle[o] = m }
         }
         if ( trunks == 1 ) return all
-        val owner = HashMap<Pos, Int>(trunk); val q = ArrayDeque<Pos>(); q.addAll(trunk.keys)
-        while ( q.isNotEmpty() ) { val p = q.removeFirst(); val o = owner.getValue(p); for ( d in ROUND ) { val n = p.to(d); if ( n in all && n !in owner ) { owner[n] = o; q.add(n) } } }
+        val owner = HashMap<Pos, Int>(trunk); val dist = HashMap<Pos, Int>(); trunk.keys.forEach { dist[it] = 0 }
+        // step by step outwards; going over into another kind of wood counts as five steps, so branches stay with their own kind
+        var ring = 0; val rings = HashMap<Int, ArrayList<Pos>>(); rings[0] = ArrayList(trunk.keys)
+        while ( rings.isNotEmpty() ) {
+            for ( p in rings.remove(ring) ?: emptyList<Pos>() ) if ( dist[p] == ring ) for ( d in ROUND ) {
+                val n = p.to(d); if ( n !in all ) continue
+                val c = ring + if ( g.wood(n) == g.wood(p) ) 1 else 5
+                if ( c < (dist[n] ?: Int.MAX_VALUE) ) { dist[n] = c; owner[n] = owner.getValue(p); rings.getOrPut(c) { ArrayList() }.add(n) }
+            }
+            ring++
+        }
         val id = owner.getValue(from)
         return all.filterTo(LinkedHashSet()) { owner[it] == id }
     }

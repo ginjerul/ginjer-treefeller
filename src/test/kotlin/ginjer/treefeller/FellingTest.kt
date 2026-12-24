@@ -23,7 +23,7 @@ private class Toy(val blocks: HashMap<Pos, String> = HashMap(), val placed: Hash
     fun floor(r: Int = 40) { for ( x in -r..r ) for ( z in -r..r ) for ( y in -3..-1 ) putIfAbsent(x, y, z, "dirt") }
     fun putIfAbsent(x: Int, y: Int, z: Int, b: String) { blocks.putIfAbsent(Pos(x, y, z), b) }
     /** plant a shape the way the map does: wood over leaves, leaves only into the air */
-    fun plant(s: Shape, x: Int, z: Int): Set<Pos> {
+    fun plant(s: Shape, x: Int, z: Int): HashSet<Pos> {
         val wood = HashSet<Pos>()
         for ( (p, b) in s.blocks ) {
             val at = Pos(p.x + x, p.y, p.z + z); val old = blocks[at]
@@ -94,6 +94,22 @@ class FellingTest {
             // the neighbour keeps every leaf that its own wood holds
             assertTrue(t.blocks.keys.filter { t.leaf(it) != Leaf.NONE }.size > b.leaves.size / 2, "$name at $gap: the neighbour lost its crown")
         }
+    }
+
+    /** on a map, where wood of two kinds may be one tree */
+    @Test fun aNeighbourOfAnotherKindStays() {
+        var both = 0; var close = 0
+        for ( (x, y) in listOf("oak" to "beech", "beech" to "oak", "scots_pine" to "oak", "cork_oak" to "holm_oak", "olive" to "cork_oak", "birch" to "fir", "cork_oak" to "cork_oak") ) for ( gap in listOf(5, 6, 8, 10) ) for ( k in 0..5 ) {
+            val a = shapes.filter { it.species == "imperial_$x" }[k]; val b = shapes.filter { it.species == "imperial_$y" }[(k + 1) % 6]
+            val t = Toy(mapLeaves = true); val mine = t.plant(a, 0, 0); val other = t.plant(b, gap, 0) ; mine.removeAll(other); t.floor()
+            t.fell(a.cut)
+            val gone = other.count { it !in t.blocks }; val up = mine.count { it in t.blocks }
+            // trunks 5 blocks apart with roots grown into each other: now and then both come down (README, limits)
+            if ( gap == 5 ) { close++; if ( gone > other.size / 4 ) { both++; continue } }
+            assertTrue(gone <= other.size / 4, "$x beside $y at $gap: $gone of ${other.size} blocks of the neighbour fell")
+            assertTrue(up <= mine.size / 4, "$x beside $y at $gap: $up of ${mine.size} stayed up")
+        }
+        assertTrue(both <= close / 20, "$both of $close pairs at 5 blocks fell together")
     }
 
     @Test fun aHighCutTakesOnlyWhatIsAboveIt() {

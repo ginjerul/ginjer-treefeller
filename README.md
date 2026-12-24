@@ -47,6 +47,8 @@ server.servicesManager.register(TreeSource::class.java, MyTrees(), this, Service
 
 - Logs placed **before** the plugin was installed are not remembered. The rules above still keep houses safe, but a pillar of logs inside a natural tree of the same wood falls with it.
 - Trees without leaves, and on worlds that are no GinjerWorldgen map also trees with two kinds of wood or with leaves the game counts as placed, only fall whole when a `TreeSource` knows them. So the bare dead trees of the resource island, the galleon sea and the Imperial Age map are cut block by block.
+- Trees that are worked out from their blocks and stand 5 blocks or less apart, with roots grown into each other, now and then come down together
+  (2 of 42 pairs in the tests; from 6 blocks on every one of them stays apart). Never on the Age of Discovery map, which knows its trees.
 - Mangrove roots, vines, bee nests and giant mushrooms are not taken along.
 - If the server stops while a tree is falling, the rest stays up; one more cut brings it down.
 
