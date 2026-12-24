@@ -1,0 +1,32 @@
+# GinjerTreefeller: break the trunk of a tree with an axe and the whole tree comes down.
+# /treefeller reload reads this file again.
+
+# worlds where trees are cut block by block, as always
+disabled-worlds: []
+
+# hold sneak to cut a single block
+sneak-cuts-one-block: true
+# fell trees for players in creative mode too
+creative: false
+
+# a tree with more wood than this is left alone (the biggest tree of the AOD map has about 220)
+max-wood: 400
+# wood without at least this many leaves is not a tree (trees that a map plugin knows need none)
+min-leaves: 8
+# a cut up to this many blocks above the lowest wood takes the whole tree; a higher cut only what is above it
+whole-tree-below: 4
+
+# how fast it goes, in blocks per tick (20 ticks are a second)
+wood-per-tick: 6
+leaves-per-tick: 30
+# all trees that fall at the same time together never change more blocks than this in a tick
+total-per-tick: 150
+
+# the leaves that nothing holds any more go with the tree. false = they decay the normal way
+leaves: true
+# everything lands at the foot of the tree instead of all over the place
+collect-drops: true
+# stop before the axe breaks
+save-axe: true
+# say in the action bar why a tree did not fall
+messages: true

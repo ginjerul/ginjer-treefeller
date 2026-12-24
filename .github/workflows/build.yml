@@ -1,0 +1,35 @@
+name: Build
+
+# tests, then the jar as ONE rolling pre-release called "dev-latest"
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ "**.md" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew test shadowJar --no-daemon
+      - name: Replace the dev-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete dev-latest --yes --cleanup-tag || true
+          gh release create dev-latest build/libs/GinjerTreefeller.jar --prerelease --target "$GITHUB_SHA" --title "GinjerTreefeller (latest)" \
+            --notes "Put GinjerTreefeller.jar into plugins/ and restart. Built from ${GITHUB_SHA::7}: $(git log -1 --format=%s)"
