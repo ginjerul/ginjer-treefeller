@@ -124,6 +124,7 @@ internal class Replanting(private val plugin: JavaPlugin, private val placed: Pl
         if ( Tag.REPLACEABLE.isTagged(t) ) return !b.isLiquid
         val log = Tag.LOGS.isTagged(d.material)
         if ( log && Tag.LEAVES.isTagged(t) ) return true
+        if ( log && b.y in footY..footY + 1 && Tag.DIRT.isTagged(t) ) return true              // a root whose hole was closed with earth (a tree cut higher up)
         if ( b.y >= footY || Tag.LOGS.isTagged(t) || Tag.LEAVES.isTagged(t) ) return false
         return if ( log ) t.isSolid && WorldGrid.isNature(t) else t == Material.ROOTED_DIRT                                // the soil we put down for the sapling
     }
